@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoiceNode</title>
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#0d1330;--mut:#464f6b;--line:#c9d0e4;--acc:#2b3a9e;--onacc:#fff;--tape:#f5c518;--bad:#b3261e;--ok:#17653a;--soft:#e6e9f7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0f24;--card:#141a38;--ink:#f1f3ff;--mut:#a9b2d6;--line:#2c3563;--acc:#aab4ff;--onacc:#0d1240;--bad:#ff8a80;--ok:#6ee7a0;--soft:#1f2750;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0f24;--card:#141a38;--ink:#f1f3ff;--mut:#a9b2d6;--line:#2c3563;--acc:#aab4ff;--onacc:#0d1240;--bad:#ff8a80;--ok:#6ee7a0;--soft:#1f2750;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+input{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.top h1{margin:0;font-size:28px;letter-spacing:-.5px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--soft);font-size:14px;font-weight:600}
+.chip.bad{background:var(--bad);color:#fff}.chip.ok{color:var(--ok)}
+.zone{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;margin-top:12px}
+@media(max-width:640px){.zone{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.mic{width:120px;height:120px;border-radius:50%;border:0;font-size:48px;background:var(--tape);color:#1a1500;box-shadow:0 0 0 6px var(--soft)}
+.mic.rec{background:var(--bad);color:#fff;animation:p 1.2s infinite}
+@keyframes p{50%{box-shadow:0 0 0 20px rgba(179,38,30,.25)}}
+.timer{font:700 26px/1 ui-monospace,Menlo,Consolas,monospace}
+.say{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:18px;font-weight:600;min-height:3em}
+.live{min-height:1.5em;color:var(--mut);font-style:italic}
+.fb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fb input{flex:1 1 220px}
+.tabs{display:flex;gap:6px;margin:14px 0 10px;flex-wrap:wrap}
+.tabs button[aria-selected="true"]{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h3{margin:0;font-size:22px}h4{margin:10px 0 4px}
+.pill{display:inline-block;margin:4px 4px 0 0;padding:2px 9px;border-radius:6px;border:1px solid var(--acc);font-size:14px;font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}dt{color:var(--mut)}dd{margin:0;font-weight:600}
+.log{border-top:1px solid var(--line);padding:6px 0;font-size:15px}.log audio{display:block;width:100%;margin-top:4px;height:34px}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--soft)}
+.alert{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--tape);color:#1a1500;border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:700}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:600;z-index:5}
+textarea{width:100%;height:160px;font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px}
+[hidden]{display:none!important}
+</style></head><body><div class="wrap">
+
+<header class="top">
+ <h1>VoiceNode</h1>
+ <div class="bar" style="margin:0">
+  <span id="micst" class="chip">Mic: idle</span>
+  <button id="mute" aria-pressed="false">Voice on</button>
+ </div>
+</header>
+
+<section class="card bar" aria-label="Demo controls">
+ <b>Simulated date</b>
+ <input type="date" id="sim" aria-label="Simulated date">
+ <button data-jump="1">+1 day</button><button data-jump="3">+3 days</button>
+ <button id="today">Today</button>
+ <button class="pri" id="test">Test 3-day reminder</button>
+ <button id="seed">Load sample tailoring data</button>
+</section>
+<section id="alerts" aria-live="polite"></section>
+
+<section class="card zone">
+ <button id="mic" class="mic" aria-label="Start or stop recording">🎙</button>
+ <div style="width:100%">
+  <div class="row"><span class="timer" id="timer">0:00</span><span class="mut" id="hint">Tap once to speak, tap again to save</span></div>
+  <div class="live" id="live" aria-live="polite"></div>
+  <div class="say" id="last">VoiceNode will speak its replies here.</div>
+  <div class="fb">
+   <input id="txt" placeholder="Fallback: type what you would say">
+   <button id="go" class="pri">Process</button>
+  </div>
+  <div class="fb" id="chips"></div>
+ </div>
+</section>
+
+<nav class="tabs" role="tablist">
+ <button role="tab" data-tab="nodes" aria-selected="true">Knowledge nodes</button>
+ <button role="tab" data-tab="table" aria-selected="false">Data table</button>
+ <button role="tab" data-tab="rem" aria-selected="false">Voice reminders</button>
+</nav>
+
+<main>
+ <div id="v-nodes"></div>
+ <div id="v-table" hidden>
+  <div class="bar" style="margin:0 0 8px"><input id="q" placeholder="Search records" aria-label="Search records"><button id="csv">Export CSV</button></div>
+  <div id="csvbox" hidden><textarea id="csvtxt" readonly aria-label="CSV text"></textarea><button id="csvcopy">Copy CSV</button></div>
+  <div class="scroll card" id="tbl"></div>
+ </div>
+ <div id="v-rem" hidden></div>
+</main>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cap=w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const pd=s=>{const a=s.split("-").map(Number);return new Date(a[0],a[1]-1,a[2])};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const fmt=s=>pd(s).toLocaleDateString("en-US",{month:"long",day:"numeric"});
+const KEY="voicenode.v1";
+let S={nodes:[],sim:iso(new Date()),muted:false};
+let toastT=null;
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4000)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Storage is full. Audio stays in memory for this session only.")}}
+function load(){try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));return !!r}catch(e){return false}}
+
+/* ---------- voice output ---------- */
+let voice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices();voice=v.find(x=>/^en[-_](IN|GB|US)/i.test(x.lang))||v[0]||null}catch(e){}}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(t){
+ $("#last").textContent=t;
+ if(S.muted||!("speechSynthesis" in window))return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1;speechSynthesis.speak(u)}catch(e){toast("Speech output is not available in this browser.")}
+}
+
+/* ---------- language understanding (rule-based, runs offline) ---------- */
+const MON=["january","february","march","april","may","june","july","august","september","october","november","december"];
+const M="(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const mi=n=>MON.findIndex(x=>x.indexOf(n.slice(0,3))===0);
+function parseDate(t){
+ const l=t.toLowerCase(),today=S.sim;let m;
+ const mk=(mo,d)=>{const y=pd(today).getFullYear();let s=iso(new Date(y,mo,d));if(s<today)s=iso(new Date(y+1,mo,d));return s};
+ if(m=l.match(new RegExp("\\b"+M+"\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b")))return mk(mi(m[1]),+m[2]);
+ if(m=l.match(new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?"+M+"\\b")))return mk(mi(m[2]),+m[1]);
+ if(m=l.match(new RegExp("\\b(?:deadline|due|by|before|in|until|till)\\s+(?:is\\s+)?(?:the\\s+)?(?:end of\\s+)?"+M+"\\b"))){const mo=mi(m[1]),y=pd(today).getFullYear();let s=iso(new Date(y,mo+1,0));if(s<today)s=iso(new Date(y+1,mo+1,0));return s} // month only: end of that month
+ if(/day after tomorrow/.test(l))return addD(today,2);
+ if(/tomorrow/.test(l))return addD(today,1);
+ if(m=l.match(/\bin (\d+) days?\b/))return addD(today,+m[1]);
+ if(/next week/.test(l))return addD(today,7);
+ return null;
+}
+const GAR="churidar|churidar|churidhar|chudidar|chudithar|chudi|salwar|salvar|shalwar|kurta|kurti|kameez|saree|sari|blouse|lehenga|langa|pavadai|dress|shirt|pant|trouser|suit|skirt|gown|anarkali|jacket|palazzo|nightie";
+const STOP=new Set("update add buy get order orders remind please set make change note save call the and for new next another one two three today tomorrow also need then that this what here there tell show read let it he she his her my our a an some more which any list deadline height length size with by on is in at of to from customer ready want wants stitch stitching number".split(" "));
+const bad=w=>STOP.has(w.toLowerCase())||new RegExp("^("+GAR+")s?$","i").test(w)||new RegExp("^"+M+"$","i").test(w)||/^(red|blue|green|yellow|pink|maroon|black|white|orange|purple|gold|cream|navy|silk|cotton|linen|georgette|chiffon|velvet|satin|crepe|bust|chest|waist|hips?|shoulder|sleeves?|neck|boat|round)$/i.test(w);
+function findEntity(t){
+ const l=t.toLowerCase();
+ for(const n of S.nodes)if(l.indexOf(n.name.toLowerCase())>-1)return{name:n.name,node:n}; // existing node wins
+ let m=t.match(/\b([a-z]{3,})['’]s\b/i);if(m&&!bad(m[1]))return{name:cap(m[1])};
+ m=t.match(/\bfor ([a-z]{3,})\b/i);if(m&&!bad(m[1]))return{name:cap(m[1])};
+ m=t.match(new RegExp("\\b([a-z]{3,})\\s+(?:"+GAR+")s?\\b","i"));if(m&&!bad(m[1]))return{name:cap(m[1])};
+ m=t.match(/\b(?:order|customer|name)\s+([a-z]{3,})\b/i);if(m&&!bad(m[1]))return{name:cap(m[1])};
+ m=t.match(/^\s*([a-z]{3,})\b/i);if(m&&!bad(m[1]))return{name:cap(m[1])};
+ m=t.match(/\b(?:buy|get|purchase|need|order)\s+(?:some\s+|a\s+|the\s+|more\s+)?(?:\d+\s*(?:meters?|metres?|yards?|m)?\s*(?:of\s+)?)?([a-z]+(?:\s[a-z]+)?)/i);
+ if(m){const w=m[1].split(/\s+(?:from|for|by|tomorrow|today|and|before|on)\b/i)[0].trim();if(w)return{name:w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()}}
+ return{name:"General notes"};
+}
+function category(t){
+ const l=t.toLowerCase();
+ if(/\b(buy|purchase|stock|order more)\b/.test(l))return"Supplies";
+ if(new RegExp("\\b("+GAR+")s?\\b|stitch|alter").test(l))return"Stitching order";
+ if(/lining|fabric|thread|button|zip|lace|cloth|silk|material/.test(l))return"Supplies";
+ return"Note";
+}
+function extract(t){
+ const d={},l=t.toLowerCase();let m;
+ m=l.match(new RegExp("\\b("+GAR+")s?\\b"));if(m)d.Item=m[1];
+ m=l.match(/\b(boat|round|v|square|collar|keyhole|sweetheart|high|u)[ -]neck\b/);if(m)d["Neck style"]=m[1]+" neck";
+ const K="bust|chest|waist|hips?|length|height|shoulder|sleeves?|inseam|thigh|knee|ankle|bottom|armhole",U="(inches|inch|in|cm|feet|foot|ft)?";
+ const unit=(u,k)=>u?(/^in/.test(u)?"in":/^f/.test(u)?"ft":u):(k==="height"?"":"in");
+ const put=(k,v,u)=>{k=k.toLowerCase().replace(/s$/,"");d[cap(k)]=(v+" "+unit(u,k)).trim()};
+ const re2=new RegExp("\\b(\\d+(?:\\.\\d+)?)\\s*"+U+"\\s*("+K+")\\b","g");
+ while(m=re2.exec(l))put(m[3],m[1],m[2]); // number first: "5.5 height"
+ const re=new RegExp("\\b("+K+")\\s*(?:is|to|=|:|of)?\\s*(\\d+(?:\\.\\d+)?)\\s*"+U+"\\b","g");
+ while(m=re.exec(l))put(m[1],m[2],m[3]); // key first: "bust 36" (wins on conflict)
+ 
+ m=l.match(/\b(\d+(?:\.\d+)?)\s*(meters?|metres?|yards?|m)\b/);if(m)d.Quantity=m[1]+" "+m[2];
+ m=l.match(/\b(silk|cotton|linen|georgette|chiffon|velvet|satin|crepe)\b/);if(m)d.Fabric=m[1];
+ m=l.match(/\b(red|blue|green|yellow|pink|maroon|black|white|orange|purple|gold|cream|navy)\b/);if(m)d.Colour=m[1];
+ return d;
+}
+const label=n=>n.details.Item?n.name+"’s "+n.details.Item:n.name;
+const rdate=n=>n.deadline?addD(n.deadline,-3):null;
+function dueWords(n){const k=diff(n.deadline,S.sim);return k>1?"in "+k+" days":k===1?"tomorrow":k===0?"today":"on "+fmt(n.deadline)}
+const remText=n=>"Reminder: "+label(n)+" order is due "+dueWords(n)+".";
+
+/* ---------- agent: route speech to a node, merge, confirm aloud ---------- */
+function answerDue(){
+ const up=S.nodes.filter(n=>n.deadline&&n.deadline>=S.sim).sort((a,b)=>a.deadline<b.deadline?-1:1);
+ if(!up.length)return say("You have no upcoming deadlines.");
+ say("You have "+up.length+" upcoming: "+up.map(n=>label(n)+" on "+fmt(n.deadline)).join("; ")+".");
+}
+function processText(text,audio,dur){
+ text=(text||"").trim();
+ if(!text)return say("I didn’t catch anything. Please try again or type it below.");
+ if(/\b(what|which|any|read|list|tell)\b.*\b(due|pending|reminders?|deadlines?|upcoming)\b/i.test(text))return answerDue();
+ const e=findEntity(text);let n=e.node;const isNew=!n;
+ if(isNew){n={id:"n"+Date.now(),name:e.name,category:category(text),details:{},logs:[],deadline:null,reminderFired:false};S.nodes.unshift(n)}
+ const det=extract(text);Object.assign(n.details,det);
+ const dl=parseDate(text);if(dl){n.deadline=dl;n.reminderFired=false}
+ n.logs.push({id:"l"+Date.now(),ts:S.sim,text:text,audio:audio||null,dur:dur||0});
+ let msg=(isNew?"Saved to new node, ":"Updated ")+label(n)+(isNew?"":" node");
+ if(!isNew){const ch=Object.keys(det).filter(k=>k!=="Item").map(k=>k+" "+det[k]);if(ch.length)msg+=": "+ch.join(", ")}
+ if(dl){msg+=" and set a voice reminder 3 days before "+fmt(dl);if(rdate(n)<=S.sim){n.reminderFired=true;msg+=". It is due "+dueWords(n)}}
+ say(msg+".");save();renderAll();
+}
+
+/* ---------- reminders & time travel ---------- */
+function alertBox(text){
+ const d=document.createElement("div");d.className="alert";
+ d.innerHTML="<span>🔔 "+esc(text)+"</span>";
+ const b=document.createElement("button");b.textContent="Dismiss";b.onclick=()=>d.remove();d.appendChild(b);
+ $("#alerts").appendChild(d);
+}
+function checkReminders(){
+ const out=[];
+ S.nodes.forEach(n=>{
+  if(!n.deadline)return;const rd=rdate(n);
+  if(S.sim<rd)n.reminderFired=false;
+  else if(S.sim<=n.deadline&&!n.reminderFired){n.reminderFired=true;const t=remText(n);out.push(t);alertBox(t)}
+ });
+ if(out.length)say(out.join(" "));
+ save();renderAll();
+}
+function setSim(v){if(!v)return;S.sim=v;$("#sim").value=v;checkReminders()}
+function jumpToNext(){
+ const next=S.nodes.filter(n=>n.deadline&&rdate(n)>S.sim).map(rdate).sort()[0];
+ if(!next)return toast("No reminder date ahead. Say a deadline first or load the sample data.");
+ setSim(next);
+}
+
+/* ---------- recording ---------- */
+let rec=null,chunks=[],stream=null,recog=null,tick=null,t0=0,liveText="",pending=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const setMic=(t,bad)=>{const c=$("#micst");c.textContent="Mic: "+t;c.className="chip"+(bad?" bad":"")};
+function startRecog(){
+ if(!SR){$("#live").textContent="Live transcript is not supported here. You can type it after recording.";return}
+ try{
+  recog=new SR();recog.lang="en-IN";recog.continuous=true;recog.interimResults=true;
+  recog.onresult=ev=>{let s="";for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+" ";liveText=s;$("#live").textContent=s};
+  recog.onerror=()=>{};recog.start();
+ }catch(e){recog=null}
+}
+async function toggleMic(){
+ if(rec&&rec.state==="recording")return stopRec();
+ if(!navigator.mediaDevices||!window.MediaRecorder){setMic("unsupported",true);return say("Recording is not supported in this browser. Please type your note below.")}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(e){setMic("blocked",true);return say("I can’t reach the microphone. Allow access, or type your note below.")}
+ const mt=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(x=>MediaRecorder.isTypeSupported(x));
+ try{rec=new MediaRecorder(stream,mt?{mimeType:mt}:{})}catch(e){setMic("error",true);return}
+ chunks=[];liveText="";$("#live").textContent="";
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ rec.onstop=onStopped;rec.start();startRecog();
+ try{speechSynthesis.cancel()}catch(e){}
+ $("#mic").classList.add("rec");setMic("recording…");
+ t0=Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("#timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},250);
+}
+function stopRec(){
+ try{rec.stop()}catch(e){}try{recog&&recog.stop()}catch(e){}
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ clearInterval(tick);$("#mic").classList.remove("rec");setMic("saving…");
+}
+function onStopped(){
+ const dur=Math.round((Date.now()-t0)/1000);
+ const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});
+ const r=new FileReader();
+ r.onload=()=>{pending={audio:r.result,dur:dur};setTimeout(finish,900)}; // give recognizer a moment to flush
+ r.readAsDataURL(blob);
+}
+function finish(){
+ setMic("idle");const t=liveText.trim();
+ if(t){const p=pending;pending=null;$("#live").textContent="";processText(t,p.audio,p.dur)}
+ else{say("Recording saved, but I couldn’t transcribe it. Type what you said and press Process to attach the audio.");$("#txt").focus()}
+}
+
+/* ---------- rendering ---------- */
+function renderNodes(){
+ const el=$("#v-nodes");
+ if(!S.nodes.length){el.innerHTML='<p class="mut">No nodes yet. Tap the mic or load the sample data.</p>';return}
+ el.innerHTML='<div class="grid">'+S.nodes.map(n=>{
+  const tags=[n.category,n.details.Item,n.details.Fabric].filter(Boolean);
+  return '<article class="card"><div class="row"><h3>'+esc(n.name)+'</h3><button data-del="'+n.id+'" aria-label="Delete node '+esc(n.name)+'">✕</button></div>'
+  +tags.map(t=>'<span class="pill">'+esc(t)+'</span>').join("")
+  +(n.deadline?'<p><b>Due:</b> '+fmt(n.deadline)+'<br><b>Reminder:</b> '+fmt(rdate(n))+'</p>':'<p class="mut">No deadline yet</p>')
+  +'<dl>'+Object.keys(n.details).map(k=>'<dt>'+esc(k)+'</dt><dd>'+esc(n.details[k])+'</dd>').join("")+'</dl>'
+  +'<h4>History</h4>'+n.logs.map(l=>'<div class="log"><small class="mut">'+l.ts+'</small> '+esc(l.text)+(l.audio?'<audio controls preload="none" src="'+l.audio+'"></audio>':"")+'</div>').join("")
+  +'</article>'}).join("")+'</div>';
+}
+const detStr=n=>Object.keys(n.details).map(k=>k+": "+n.details[k]).join("; ");
+function rows(){
+ const q=$("#q").value.trim().toLowerCase();
+ return S.nodes.filter(n=>!q||(n.name+" "+n.category+" "+detStr(n)+" "+(n.deadline||"")).toLowerCase().indexOf(q)>-1);
+}
+function renderTable(){
+ const r=rows();
+ $("#tbl").innerHTML=r.length?'<table><thead><tr><th>Name / topic</th><th>Category</th><th>Details / measurements</th><th>Deadline</th><th>3-day reminder</th><th>Audio</th></tr></thead><tbody>'
+ +r.map(n=>{const a=n.logs.filter(l=>l.audio).pop();return '<tr><td><b>'+esc(n.name)+'</b></td><td>'+esc(n.category)+'</td><td>'+esc(detStr(n))+'</td><td>'+(n.deadline?fmt(n.deadline):"-")+'</td><td>'+(n.deadline?fmt(rdate(n)):"-")+'</td><td>'+(a?'<audio controls preload="none" src="'+a.audio+'" style="height:32px;width:200px"></audio>':'<span class="mut">none</span>')+'</td></tr>'}).join("")
+ +'</tbody></table>':'<p class="mut">No matching records.</p>';
+}
+function renderRem(){
+ const l=S.nodes.filter(n=>n.deadline).sort((a,b)=>a.deadline<b.deadline?-1:1);
+ $("#v-rem").innerHTML=l.length?'<div class="grid">'+l.map(n=>{
+  const rd=rdate(n);let st,cls="";
+  if(S.sim<rd)st="Upcoming, fires in "+diff(rd,S.sim)+" days";
+  else if(S.sim<=n.deadline){st="Triggered";cls=" ok"}
+  else{st="Past due";cls=" bad"}
+  return '<article class="card"><h3>'+esc(label(n))+'</h3><p>Due '+fmt(n.deadline)+'<br>Reminder on '+fmt(rd)+'</p><span class="chip'+cls+'">'+st+'</span><p><button class="pri" data-speak="'+n.id+'">Speak reminder now</button></p></article>'}).join("")+'</div>'
+ :'<p class="mut">No reminders yet. Mention a deadline, for example “Priya wants the blouse by December 20th”.</p>';
+}
+function renderAll(){renderNodes();renderTable();renderRem();$("#mute").textContent=S.muted?"Voice off":"Voice on";$("#mute").setAttribute("aria-pressed",S.muted)}
+
+/* ---------- sample data ---------- */
+function seed(){
+ const t=S.sim,mk=(id,name,cat,det,dl,txt)=>({id:id,name:name,category:cat,details:det,deadline:dl,reminderFired:false,logs:[{id:id+"l",ts:t,text:txt,audio:null,dur:0}]});
+ S.nodes=[
+  mk("s1","Kumuda","Stitching order",{Item:"churidar",Fabric:"silk",Bust:"36 in",Waist:"30 in","Neck style":"round neck"},addD(t,9),"Kumuda wants a silk churidar, bust 36, waist 30, round neck."),
+  mk("s2","Priya","Stitching order",{Item:"blouse",Colour:"maroon","Neck style":"keyhole neck"},addD(t,14),"Priya needs a maroon blouse with a keyhole neck."),
+  mk("s3","Silk lining","Supplies",{Quantity:"3 meters",Fabric:"silk"},null,"Buy 3 meters silk lining.")];
+ save();renderAll();
+}
+
+/* ---------- wiring ---------- */
+function showTab(t){
+ ["nodes","table","rem"].forEach(k=>$("#v-"+k).hidden=k!==t);
+ document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.tab)showTab(b.dataset.tab);
+ if(b.dataset.jump)setSim(addD(S.sim,+b.dataset.jump));
+ if(b.dataset.del){S.nodes=S.nodes.filter(n=>n.id!==b.dataset.del);save();renderAll()}
+ if(b.dataset.speak){const n=S.nodes.find(x=>x.id===b.dataset.speak);if(n)say(remText(n))}
+ if(b.dataset.chip)processText(b.dataset.chip,null,0);
+});
+$("#mic").onclick=toggleMic;
+$("#sim").onchange=e=>setSim(e.target.value);
+$("#today").onclick=()=>setSim(iso(new Date()));
+$("#test").onclick=jumpToNext;
+$("#seed").onclick=()=>{S.sim=iso(new Date());$("#sim").value=S.sim;$("#alerts").innerHTML="";seed();say("Sample tailoring data loaded. Try the Test 3-day reminder button.")};
+$("#mute").onclick=()=>{S.muted=!S.muted;if(S.muted)try{speechSynthesis.cancel()}catch(e){}save();renderAll()};
+$("#go").onclick=()=>{const t=$("#txt").value;const p=pending;pending=null;$("#txt").value="";processText(t,p?p.audio:null,p?p.dur:0)};
+$("#txt").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
+$("#q").oninput=renderTable;
+$("#csv").onclick=()=>{
+ const h=["Name","Category","Details","Notes","Deadline","Reminder","Recordings"];
+ const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+ const lines=[h.map(c).join(",")].concat(rows().map(n=>[n.name,n.category,detStr(n),n.logs.map(l=>l.text).join(" | "),n.deadline||"",n.deadline?rdate(n):"",n.logs.filter(l=>l.audio).length].map(c).join(",")));
+ $("#csvtxt").value=lines.join("\n");$("#csvbox").hidden=false;
+};
+$("#csvcopy").onclick=()=>{
+ const t=$("#csvtxt");t.select();
+ try{navigator.clipboard.writeText(t.value).then(()=>toast("CSV copied"),()=>{document.execCommand("copy");toast("CSV copied")})}catch(e){try{document.execCommand("copy");toast("CSV copied")}catch(x){toast("Select the text and copy it manually.")}}
+};
+const SAMPLES=["Kumuda wants the churidar by December 10th","Update Kumuda’s neck to boat neck","Buy 3 meters silk lining","What is due soon?"];
+$("#chips").innerHTML='<span class="mut">Simulate voice:</span>'+SAMPLES.map(s=>'<button data-chip="'+esc(s)+'">'+esc(s)+'</button>').join("");
+
+/* ---------- boot ---------- */
+const had=load();
+if(!had||!S.nodes.length){S.sim=iso(new Date());seed()}
+$("#sim").value=S.sim;renderAll();
+</script></body></html>
